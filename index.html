@@ -78,6 +78,9 @@
   .chip { flex: none; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 14px; }
   .chip.cmd { color: var(--accent); }
   .chip.mode { border-color: var(--accent); }
+  #hint { display: none; padding: 7px 12px; background: var(--panel); border-top: 1px solid var(--line); font-size: 14px; line-height: 1.5; color: var(--text); }
+  #hint.ok { color: #6fe3a0; }
+  #hint .fix { margin: 3px 6px 3px 0; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--accent); background: var(--bg); color: var(--accent); font-size: 14px; font-weight: 600; }
   #bar { display: flex; gap: 8px; padding: 8px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); background: var(--panel); }
   #txt { flex: 1; padding: 13px 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font-size: 16px; }
   #txt:focus { outline: 2px solid var(--accent); }
@@ -110,6 +113,7 @@
 <section id="chat">
   <div id="log" aria-live="polite"></div>
   <div id="chips"></div>
+  <div id="hint" aria-live="polite"></div>
   <form id="bar" autocomplete="off">
     <input id="txt" type="text" placeholder="ps5 1hour 400 cash" enterkeyhint="send" autocapitalize="none" autocorrect="off" spellcheck="false">
     <button id="mic" type="button" aria-label="Speak">🎤</button>
@@ -350,6 +354,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbydoJ2Mdzp2NRfLjEDwT89hj9
     $('send').disabled = true;
     if (!quiet) addMsg(text, 'me');
     $('txt').value = '';
+    clearHint();
     var wait = addMsg('…', 'bot typing');
     google.script.run
       .withSuccessHandler(function (res) {
@@ -496,7 +501,78 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbydoJ2Mdzp2NRfLjEDwT89hj9
 
   $('go').onclick = function () { login($('pin').value.trim(), false); };
   $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') login($('pin').value.trim(), false); });
-  $('bar').addEventListener('submit', function (e) { e.preventDefault(); send($('txt').value); });
+  // ---------------- typing helper: shows what the app understood while you type, and autocorrects ----------------
+  // After a short pause it asks the server (same check as voice) and shows, above the box:
+  //   ✓ Sale ₹400 · PS5 (1h) · Cash          the app reads it fine
+  //   ⚠️ Did you mean: [₹400 · PS5 · 1 hour]  one-tap fixes (rules or AI)
+  //   🤖 Sale ₹300 · VR (30m) [Use]           the AI's reading of misheard / unusual words
+  // Pressing ➤ with a single fix showing sends the corrected message (shown as "typed → corrected").
+  var hintSeq = 0, hintTimer = null, hintFix = null;
+  var CMD = /^(meter|games?|ps5? games?|cashbal|upibal|cash ?bal|upi ?bal|balance|bal|today|yesterday|week|month|last month|undo|list|del|add|remove|help|staff|reload|cancel)\b/i;
+  function clearHint() {
+    hintSeq++; clearTimeout(hintTimer); hintFix = null;
+    $('hint').style.display = 'none'; $('hint').textContent = ''; $('hint').className = '';
+  }
+  function looksLikeEntry(t) {
+    return t.length >= 4 && /[a-z]/i.test(t) && /\d|hundred|thousand/i.test(t) && !CMD.test(t);
+  }
+  function fixBtn(text, label) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'fix'; b.textContent = '✓ ' + label;
+    b.onclick = function () { $('txt').value = text; $('txt').focus(); checkTyping(text); };
+    return b;
+  }
+  function checkTyping(t) {
+    var my = ++hintSeq;
+    google.script.run
+      .withSuccessHandler(function (res) {
+        if (my !== hintSeq || $('txt').value.trim() !== t || !res || !res.ok) return; // stale: the text changed meanwhile
+        showHint(t, res);
+      })
+      .withFailureHandler(function () { /* the hint is only a helper; sending still works */ })
+      .apiPreview(PIN, t);
+  }
+  function showHint(t, res) {
+    var h = $('hint');
+    h.textContent = ''; h.className = ''; hintFix = null;
+    if (res.kind === 'command') { clearHint(); return; }
+    var line = document.createElement('span');
+    if (res.kind === 'entry' && !res.ai) {
+      h.className = 'ok';
+      line.textContent = '✓ ' + res.summary + (res.needMode ? ' · cash or upi?' : '');
+      h.appendChild(line);
+    } else if (res.kind === 'entry') {
+      line.textContent = '🤖 Did you mean: ';
+      h.appendChild(line);
+      h.appendChild(fixBtn(res.text, res.summary));
+      hintFix = { from: t, to: res.text };
+    } else {
+      var sg = res.suggests || [];
+      line.textContent = sg.length ? '⚠️ Did you mean: ' : '⚠️ ' + res.summary;
+      h.appendChild(line);
+      sg.forEach(function (s, i) { h.appendChild(fixBtn(s, (res.labels && res.labels[i]) || s)); });
+      if (sg.length === 1) hintFix = { from: t, to: sg[0] };
+    }
+    h.style.display = 'block';
+  }
+  $('txt').addEventListener('input', function () {
+    clearTimeout(hintTimer);
+    var t = $('txt').value.trim();
+    if (!looksLikeEntry(t)) { clearHint(); return; }
+    hintTimer = setTimeout(function () { checkTyping(t); }, 800);
+  });
+
+  $('bar').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var t = $('txt').value.trim();
+    var fix = hintFix && hintFix.from === t ? hintFix.to : null;
+    clearHint();
+    if (fix && fix !== t && !busy) {           // autocorrect: one clear fix was showing
+      addMsg(t + '\n→ ' + fix, 'me');
+      send(fix, true);
+      return;
+    }
+    send(t);
+  });
   $('logout').onclick = function () { store('pp_pin', null); store('pp_sess', null); PIN = ''; showLogin(''); };
 
   var saved = load('pp_pin');
