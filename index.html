@@ -70,6 +70,7 @@
   .tw .pos { color: #6fe3a0; font-weight: 600; }
   .tw .neg { color: #ff8f8f; font-weight: 600; }
   .tw .dim { color: var(--muted); }
+  .tw td:first-child { white-space: nowrap; }
   .tw td.tot { font-weight: 700; border-top: 1px solid var(--muted); }
   .ask { display: flex; gap: 10px; margin-top: 10px; }
   .ask button { flex: 1; padding: 11px; border-radius: 12px; border: 1px solid var(--accent); background: var(--bg); color: var(--accent); font-size: 16px; font-weight: 700; }
@@ -294,7 +295,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbydoJ2Mdzp2NRfLjEDwT89hj9
     addAppendChip('UPI', 'upi');
     addChip('Meter', 'meter ', false);
     addChip('today', 'today', true);
-    if (res.role === 'admin') { addChip('month summary', 'monthsummary', true); addChip('profit', 'profit', true); addChip('balance', 'balance', true); }
+    if (res.role === 'admin') { addChip('month summary', 'monthsummary', true); addChip('year summary', 'yearsummary', true); addChip('profit', 'profit', true); addChip('balance', 'balance', true); }
     addChip('meter list', 'meter list', true);
     addChip('games', 'games', true);
     ['undo', 'help'].forEach(function (c) { addChip(c, c, true); });
@@ -511,7 +512,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbydoJ2Mdzp2NRfLjEDwT89hj9
   //   🤖 Sale ₹300 · VR (30m) [Use]           the AI's reading of misheard / unusual words
   // Pressing ➤ with a single fix showing sends the corrected message (shown as "typed → corrected").
   var hintSeq = 0, hintTimer = null, hintFix = null;
-  var CMD = /^(month ?summary|monthly|profit|pl|p&l|meter|games?|ps5? games?|cashbal|upibal|cash ?bal|upi ?bal|balance|bal|today|yesterday|week|month|last month|undo|list|del|add|remove|help|staff|reload|cancel)\b/i;
+  var CMD = /^(year ?summary|yearly|annual|month ?summary|monthly|profit|pl|p&l|meter|games?|ps5? games?|cashbal|upibal|cash ?bal|upi ?bal|balance|bal|today|yesterday|week|month|last month|undo|list|del|add|remove|help|staff|reload|cancel)\b/i;
   function clearHint() {
     hintSeq++; clearTimeout(hintTimer); hintFix = null;
     $('hint').style.display = 'none'; $('hint').textContent = ''; $('hint').className = '';
