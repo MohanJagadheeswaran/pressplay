@@ -185,7 +185,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbydoJ2Mdzp2NRfLjEDwT89hj9
   function splitRow(line) {
     return line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(function (c) { return c.trim(); });
   }
-  function isNumCol(h) { return /^(amount|reading|used|played|total|hours|income|expense|net|profit)$/i.test(h); }
+  function isNumCol(h) { return /^(amount|reading|used|played|total|hours|income|expense|net|profit|cash|upi)$/i.test(h); }
   function buildTable(lines) {
     var rows = lines.filter(function (l) { return !/^\s*\|[\s|:-]+\|\s*$/.test(l); }).map(splitRow);
     var head = rows.shift() || [];
