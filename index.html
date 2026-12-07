@@ -70,6 +70,7 @@
   .tw .pos { color: #6fe3a0; font-weight: 600; }
   .tw .neg { color: #ff8f8f; font-weight: 600; }
   .tw .dim { color: var(--muted); }
+  .tw td.tot { font-weight: 700; border-top: 1px solid var(--muted); }
   .ask { display: flex; gap: 10px; margin-top: 10px; }
   .ask button { flex: 1; padding: 11px; border-radius: 12px; border: 1px solid var(--accent); background: var(--bg); color: var(--accent); font-size: 16px; font-weight: 700; }
   .err { color: var(--danger); }
@@ -184,7 +185,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbydoJ2Mdzp2NRfLjEDwT89hj9
   function splitRow(line) {
     return line.replace(/^\s*\|/, '').replace(/\|\s*$/, '').split('|').map(function (c) { return c.trim(); });
   }
-  function isNumCol(h) { return /^(amount|reading|used|played|total|hours)$/i.test(h); }
+  function isNumCol(h) { return /^(amount|reading|used|played|total|hours|income|expense|net|profit)$/i.test(h); }
   function buildTable(lines) {
     var rows = lines.filter(function (l) { return !/^\s*\|[\s|:-]+\|\s*$/.test(l); }).map(splitRow);
     var head = rows.shift() || [];
@@ -206,6 +207,8 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbydoJ2Mdzp2NRfLjEDwT89hj9
         var cls = [];
         if (isNumCol(h)) cls.push('num');
         if (/^amount$/i.test(h)) cls.push(v.charAt(0) === '+' ? 'pos' : v.charAt(0) === '\u2212' ? 'neg' : '');
+        if (/^(net|profit)$/i.test(h)) cls.push(v.charAt(0) === '\u2212' ? 'neg' : (v.charAt(0) === '\u20B9' && v !== '\u20B90') ? 'pos' : '');
+        if (/^total$/i.test(r[0] || '')) cls.push('tot');
         if (v === '\u2014') cls.push('dim');
         if (/^(#|time)$/i.test(h)) cls.push('dim');
         td.className = cls.join(' ');
@@ -291,7 +294,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbydoJ2Mdzp2NRfLjEDwT89hj9
     addAppendChip('UPI', 'upi');
     addChip('Meter', 'meter ', false);
     addChip('today', 'today', true);
-    if (res.role === 'admin') { addChip('month', 'month', true); addChip('balance', 'balance', true); }
+    if (res.role === 'admin') { addChip('month summary', 'monthsummary', true); addChip('profit', 'profit', true); addChip('balance', 'balance', true); }
     addChip('meter list', 'meter list', true);
     addChip('games', 'games', true);
     ['undo', 'help'].forEach(function (c) { addChip(c, c, true); });
@@ -508,7 +511,7 @@ var API_URL = 'https://script.google.com/macros/s/AKfycbydoJ2Mdzp2NRfLjEDwT89hj9
   //   🤖 Sale ₹300 · VR (30m) [Use]           the AI's reading of misheard / unusual words
   // Pressing ➤ with a single fix showing sends the corrected message (shown as "typed → corrected").
   var hintSeq = 0, hintTimer = null, hintFix = null;
-  var CMD = /^(meter|games?|ps5? games?|cashbal|upibal|cash ?bal|upi ?bal|balance|bal|today|yesterday|week|month|last month|undo|list|del|add|remove|help|staff|reload|cancel)\b/i;
+  var CMD = /^(month ?summary|monthly|profit|pl|p&l|meter|games?|ps5? games?|cashbal|upibal|cash ?bal|upi ?bal|balance|bal|today|yesterday|week|month|last month|undo|list|del|add|remove|help|staff|reload|cancel)\b/i;
   function clearHint() {
     hintSeq++; clearTimeout(hintTimer); hintFix = null;
     $('hint').style.display = 'none'; $('hint').textContent = ''; $('hint').className = '';
